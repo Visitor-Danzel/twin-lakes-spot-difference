@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Lakes — Spot the Difference</title>
+<style>
+  :root{
+    --bg:#101827; --panel:#1b2740; --panel2:#232f4d; --ink:#f4f1e6; --muted:#a9b4cc;
+    --accent:#ffb340; --accent2:#3ec6a7; --bad:#ff6b6b; --ring:#ffd23f;
+    --radius:16px; --shadow:0 18px 50px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:radial-gradient(1200px 700px at 50% -10%,#27406e 0%,var(--bg) 60%);
+    color:var(--ink); min-height:100vh; padding:18px 14px 28px;
+  }
+  .wrap{max-width:1280px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-bottom:12px}
+  h1{font-size:30px;margin:0;letter-spacing:.4px}
+  h1 .twin{color:var(--accent)}
+  .sub{color:var(--muted);font-size:14px;margin-top:2px}
+  .hud{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+  .chip{background:var(--panel);border:1px solid #31436b;border-radius:999px;
+    padding:8px 16px;font-size:15px;display:flex;gap:8px;align-items:center;box-shadow:var(--shadow)}
+  .chip b{font-size:18px;color:var(--accent)}
+  .chip.remaining b{color:var(--accent2);font-size:22px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 14px}
+  .levels{display:flex;gap:8px}
+  button{
+    font:inherit;cursor:pointer;border:1px solid #3a4f7d;background:var(--panel2);color:var(--ink);
+    border-radius:999px;padding:9px 18px;font-size:15px;transition:transform .08s,background .15s,border-color .15s;
+  }
+  button:hover{background:#2c3c61}
+  button:active{transform:scale(.97)}
+  button[aria-pressed="true"]{background:var(--accent);color:#23180a;border-color:var(--accent);font-weight:700}
+  button.primary{background:var(--accent2);color:#06231c;border-color:var(--accent2);font-weight:700}
+  button:disabled{opacity:.45;cursor:default}
+  .spacer{flex:1}
+  .msg{min-height:24px;font-size:16px;color:var(--muted)}
+  .msg.good{color:var(--accent2);font-weight:600}
+  .msg.bad{color:var(--bad);font-weight:600}
+  .boards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:860px){.boards{grid-template-columns:1fr}}
+  .board{background:var(--panel);border:1px solid #31436b;border-radius:var(--radius);
+    padding:10px;box-shadow:var(--shadow)}
+  .board h2{margin:2px 4px 8px;font-size:15px;color:var(--muted);font-weight:600;
+    display:flex;justify-content:space-between}
+  .stage{position:relative;border-radius:10px;overflow:hidden;outline:none;cursor:crosshair;background:#87b5d9}
+  .stage:focus-visible{box-shadow:0 0 0 3px var(--accent)}
+  .stage svg{display:block;width:100%;height:auto}
+  .marker{position:absolute;border:3px solid var(--ring);border-radius:50%;
+    transform:translate(-50%,-50%);pointer-events:none;
+    box-shadow:0 0 0 2px rgba(0,0,0,.35),inset 0 0 0 2px rgba(0,0,0,.15);
+    animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+  .marker::after{content:"✓";position:absolute;top:-14px;right:-10px;background:var(--accent2);
+    color:#06231c;font-size:13px;font-weight:800;width:20px;height:20px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center}
+  @keyframes pop{from{scale:.3;opacity:0}to{scale:1;opacity:1}}
+  .miss{position:absolute;color:var(--bad);font-size:30px;font-weight:800;pointer-events:none;
+    transform:translate(-50%,-50%);text-shadow:0 2px 6px rgba(0,0,0,.6);animation:missfade .8s forwards}
+  @keyframes missfade{0%{opacity:1;scale:1.3}100%{opacity:0;scale:.9}}
+  .hintring{position:absolute;border:3px dashed #fff;border-radius:50%;pointer-events:none;
+    transform:translate(-50%,-50%);animation:hintpulse .7s ease-in-out 4}
+  @keyframes hintpulse{0%,100%{scale:1;opacity:.95}50%{scale:1.35;opacity:.45}}
+  .crosshair{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%);
+    pointer-events:none;display:none;z-index:5}
+  .crosshair::before,.crosshair::after{content:"";position:absolute;background:#fff;
+    box-shadow:0 0 4px rgba(0,0,0,.8)}
+  .crosshair::before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+  .crosshair::after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+  .crosshair .dot{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;
+    background:var(--accent);transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+  .shake{animation:shake .35s}
+  @keyframes shake{0%,100%{translate:0}25%{translate:-6px}75%{translate:6px}}
+  .overlay{position:fixed;inset:0;background:rgba(8,12,24,.72);display:none;
+    align-items:center;justify-content:center;z-index:20;padding:16px}
+  .overlay.show{display:flex}
+  .card{background:var(--panel);border:1px solid #3a4f7d;border-radius:20px;box-shadow:var(--shadow);
+    max-width:520px;width:100%;padding:30px 32px;text-align:center;position:relative;overflow:hidden}
+  .card h2{margin:0 0 8px;font-size:32px}
+  .card p{color:var(--muted);font-size:16px;line-height:1.55;margin:8px 0}
+  .card .stats{display:flex;gap:10px;justify-content:center;margin:18px 0;flex-wrap:wrap}
+  .card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+  .stars{font-size:34px;letter-spacing:6px;color:var(--accent);min-height:44px}
+  footer{color:var(--muted);font-size:13.5px;margin-top:16px;line-height:1.7}
+  kbd{background:#0c1322;border:1px solid #3a4f7d;border-bottom-width:3px;border-radius:6px;
+    padding:1px 7px;font-family:inherit;font-size:12.5px;color:var(--ink)}
+  .confetti{position:absolute;width:9px;height:14px;top:-20px;border-radius:2px;pointer-events:none;
+    animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(560px) rotate(720deg);opacity:.9}}
+  .progress{height:10px;background:#0c1322;border-radius:999px;overflow:hidden;margin:0 0 12px;
+    border:1px solid #31436b}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));
+    transition:width .4s ease}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="twin">Twin</span> Lakes</h1>
+      <div class="sub">Spot the difference — two almost-identical lakeside scenes. Find them all!</div>
+    </div>
+    <div class="hud" aria-live="polite">
+      <div class="chip remaining">🔍 Remaining <b id="remaining">5</b></div>
+      <div class="chip">⏱ <b id="timer">0:00</b></div>
+      <div class="chip">⭐ Score <b id="score">0</b></div>
+      <div class="chip">💡 Hints <b id="hints">3</b></div>
+    </div>
+  </header>
+
+  <div class="progress" aria-hidden="true"><i id="progressFill"></i></div>
+
+  <div class="bar">
+    <div class="levels" role="group" aria-label="Level">
+      <button data-level="0" aria-pressed="true">🌞 Level 1 · Day · 5</button>
+      <button data-level="1" aria-pressed="false">🌇 Level 2 · Sunset · 8</button>
+      <button data-level="2" aria-pressed="false">🌙 Level 3 · Night · 12</button>
+    </div>
+    <div class="spacer"></div>
+    <button id="hintBtn">💡 Hint</button>
+    <button id="soundBtn" aria-pressed="true">🔊 Sound</button>
+    <button id="restartBtn" class="primary">↻ Restart</button>
+  </div>
+
+  <div class="msg" id="msg">Click a spot on either picture where the two scenes differ.</div>
+
+  <div class="boards">
+    <section class="board">
+      <h2><span>Picture A</span><span id="foundA"></span></h2>
+      <div class="stage" id="stageA" tabindex="0" role="application"
+           aria-label="Picture A. Use arrow keys to move the crosshair, Enter to guess."></div>
+    </section>
+    <section class="board">
+      <h2><span>Picture B</span><span id="foundB"></span></h2>
+      <div class="stage" id="stageB" tabindex="0" role="application"
+           aria-label="Picture B. Use arrow keys to move the crosshair, Enter to guess."></div>
+    </section>
+  </div>
+
+  <footer>
+    <b>How to play:</b> compare the two pictures and click each difference — on either side.
+    Found differences get a gold ring on both pictures; the counter shows how many remain.
+    Wrong clicks cost 5 seconds and 25 points. Hints cost 100 points.
+    <br><b>Keyboard:</b> click a picture to focus it, move the crosshair with
+    <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>,
+    guess with <kbd>Enter</kbd>, hint with <kbd>H</kbd>, restart with <kbd>R</kbd>.
+    Works fully offline — one file, no network.
+  </footer>
+</div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="card" id="winCard">
+    <div class="stars" id="stars">★★★</div>
+    <h2 id="winTitle">You found them all! 🎉</h2>
+    <p id="winText"></p>
+    <div class="stats">
+      <div class="chip">⏱ <b id="winTime">0:00</b></div>
+      <div class="chip">⭐ <b id="winScore">0</b></div>
+      <div class="chip">🎯 Accuracy <b id="winAcc">100%</b></div>
+    </div>
+    <div class="row">
+      <button id="againBtn">↻ Play again</button>
+      <button id="nextBtn" class="primary">Next level →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Twin Lakes — an original spot-the-difference game.
+   The scene is drawn twice from one SVG builder; the right-hand
+   picture flips a set of "difference" switches. Everything is
+   generated in code: no images, no network, works offline.
+   ============================================================ */
+const W = 800, H = 600;
+
+/* Difference catalogue. x/y = centre in scene coords, r = hit radius. */
+const DIFFS = [
+  {id:"sun",     x:118, y:104, r:58, label:"the sun's face"},
+  {id:"cloud",   x:330, y:84,  r:62, label:"a cloud"},
+  {id:"birds",   x:566, y:96,  r:56, label:"the birds"},
+  {id:"kite",    x:676, y:150, r:54, label:"the kite"},
+  {id:"roof",    x:206, y:262, r:64, label:"the cabin roof"},
+  {id:"window",  x:160, y:352, r:46, label:"the cabin window"},
+  {id:"wreath",  x:252, y:382, r:44, label:"the door wreath"},
+  {id:"smoke",   x:286, y:196, r:50, label:"the chimney smoke"},
+  {id:"apples",  x:452, y:300, r:60, label:"the apple tree"},
+  {id:"boat",    x:612, y:452, r:62, label:"the sailboat"},
+  {id:"flowers", x:96,  y:512, r:58, label:"the flower patch"},
+  {id:"cat",     x:392, y:496, r:52, label:"the cat on the fence"},
+];
+const LEVELS = [
+  {name:"Day",    palette:"day",    diffs:["sun","window","apples","boat","flowers"]},
+  {name:"Sunset", palette:"sunset", diffs:["sun","cloud","roof","wreath","apples","boat","cat","kite"]},
+  {name:"Night",  palette:"night",  diffs:DIFFS.map(d=>d.id)},
+];
+const PALETTES = {
+  day:   {sky1:"#8ec9ee",sky2:"#dff3ff",sun:"#ffd23f",sunFace:"#8a5a00",hill:"#7fb069",
+          hill2:"#5d9248",lake:"#4aa3c7",lakeHi:"#bfe8f7",ground:"#8fce6e",path:"#e8d8a8",
+          roof:"#c75146",wall:"#f6e7c8",tree:"#3e7d3a",trunk:"#7a4a21",cloud:"#ffffff"},
+  sunset:{sky1:"#f7a56b",sky2:"#ffe3b3",sun:"#ff9e3d",sunFace:"#7a3c00",hill:"#7d9b57",
+          hill2:"#5c7a3f",lake:"#5b8fb9",lakeHi:"#ffd9a0",ground:"#7fb069",path:"#ecd9ae",
+          roof:"#a63d40",wall:"#f9e8c9",tree:"#356b34",trunk:"#6e421c",cloud:"#fff1dd"},
+  night: {sky1:"#16264d",sky2:"#33507e",sun:"#f4f1de",sunFace:"#5a5a4a",hill:"#2e5d43",
+          hill2:"#22492f",lake:"#274b73",lakeHi:"#9fc7e8",ground:"#3c7a4c",path:"#cbb98d",
+          roof:"#8e3b3b",wall:"#e9dcbc",tree:"#26512c",trunk:"#5d3a1a",cloud:"#c9d6ee"},
+};
+
+function cloud(x,y,s,fill,extra){
+  return `<g fill="${fill}" opacity=".95">
+    <ellipse cx="${x}" cy="${y}" rx="${52*s}" ry="${24*s}"/>
+    <ellipse cx="${x-34*s}" cy="${y+8*s}" rx="${34*s}" ry="${18*s}"/>
+    <ellipse cx="${x+36*s}" cy="${y+8*s}" rx="${36*s}" ry="${19*s}"/>
+    ${extra?`<ellipse cx="${x+4*s}" cy="${y-20*s}" rx="${30*s}" ry="${20*s}"/>`:""}
+  </g>`;
+}
+function bird(x,y,s,c){
+  return `<path d="M ${x-14*s} ${y} Q ${x-5*s} ${y-10*s} ${x} ${y} Q ${x+5*s} ${y-10*s} ${x+14*s} ${y}"
+    fill="none" stroke="${c}" stroke-width="${3*s}" stroke-linecap="round"/>`;
+}
+function flower(x,y,petal,centre){
+  let p="";for(let i=0;i<5;i++){const a=i/5*Math.PI*2;
+    p+=`<circle cx="${x+Math.cos(a)*8}" cy="${y+Math.sin(a)*8}" r="6.5" fill="${petal}"/>`;}
+  return p+`<circle cx="${x}" cy="${y}" r="5" fill="${centre}"/><rect x="${x-1.5}" y="${y+4}" width="3" height="16" fill="#2f6b2f"/>`;
+}
+function pine(x,y,s,c,trunk){
+  return `<rect x="${x-4*s}" y="${y}" width="${8*s}" height="${22*s}" fill="${trunk}"/>
+    <polygon points="${x},${y-88*s} ${x-30*s},${y-34*s} ${x+30*s},${y-34*s}" fill="${c}"/>
+    <polygon points="${x},${y-66*s} ${x-36*s},${y-6*s} ${x+36*s},${y-6*s}" fill="${c}"/>`;
+}
+
+/* Build one scene. `flip` is a Set of difference ids drawn in variant B. */
+function sceneSVG(paletteName, flip){
+  const p = PALETTES[paletteName], night = paletteName==="night";
+  const has = id => flip.has(id);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img"
+      aria-label="Lakeside cabin scene">
+    <defs><linearGradient id="sky-${paletteName}-${flip.size}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${p.sky1}"/><stop offset="1" stop-color="${p.sky2}"/>
+    </linearGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#sky-${paletteName}-${flip.size})"/>`;
+
+  if(night){ /* stars */
+    const stars=[[60,50],[210,34],[430,58],[520,30],[640,64],[740,40],[150,150],[470,130],[720,120],[300,120]];
+    s += stars.map(([x,y])=>`<path d="M${x} ${y-7} L${x+2} ${y-2} L${x+7} ${y} L${x+2} ${y+2} L${x} ${y+7} L${x-2} ${y+2} L${x-7} ${y} L${x-2} ${y-2}Z" fill="#fff7c9"/>`).join("");
+  }
+
+  /* --- sun / moon (diff: face) --- */
+  const sunFace = has("sun")
+    ? `<circle cx="100" cy="96" r="5" fill="${p.sunFace}"/><path d="M128 92 q8 4 16 0" stroke="${p.sunFace}" stroke-width="4" fill="none" stroke-linecap="round"/>
+       <path d="M102 122 q16 12 32 0" stroke="${p.sunFace}" stroke-width="4" fill="none" stroke-linecap="round"/>
+       <circle cx="92" cy="114" r="7" fill="#ff9d9d" opacity=".8"/><circle cx="146" cy="114" r="7" fill="#ff9d9d" opacity=".8"/>`
+    : `<circle cx="100" cy="96" r="5" fill="${p.sunFace}"/><circle cx="136" cy="96" r="5" fill="${p.sunFace}"/>
+       <path d="M102 118 q16 14 32 0" stroke="${p.sunFace}" stroke-width="4" fill="none" stroke-linecap="round"/>
+       <circle cx="92" cy="112" r="7" fill="#ff9d9d" opacity=".8"/><circle cx="146" cy="112" r="7" fill="#ff9d9d" opacity=".8"/>`;
+  let rays=""; if(!night){ for(let i=0;i<12;i++){const a=i/12*Math.PI*2;
+    rays+=`<line x1="${118+Math.cos(a)*52}" y1="${104+Math.sin(a)*52}" x2="${118+Math.cos(a)*66}" y2="${104+Math.sin(a)*66}" stroke="${p.sun}" stroke-width="6" stroke-linecap="round"/>`;}}
+  s += rays + `<circle cx="118" cy="104" r="46" fill="${p.sun}"/>` + sunFace;
+  if(night) s += `<circle cx="140" cy="88" r="38" fill="${p.sky1}" opacity=".55"/>`;
+
+  /* --- clouds (diff: extra puff) --- */
+  s += cloud(330,84,1,p.cloud,has("cloud")) + cloud(560,150,.7,p.cloud,false) + cloud(120,190,.55,p.cloud,false);
+
+  /* --- birds (diff: one missing) --- */
+  const birdC = night ? "#dfe9ff" : "#33506e";
+  s += bird(530,84,1,birdC) + bird(580,66,.8,birdC) + (has("birds")?"":bird(606,108,.9,birdC));
+
+  /* --- kite (diff: tail bows + colour) --- */
+  const kiteC = has("kite") ? "#3ec6a7" : "#ff6b6b";
+  const bows = has("kite") ? 2 : 4;
+  let bowSvg=""; for(let i=0;i<bows;i++){const bx=664-i*10, by=196+i*26;
+    bowSvg+=`<polygon points="${bx},${by} ${bx-11},${by-6} ${bx-11},${by+6}" fill="#ffb340"/>
+             <polygon points="${bx},${by} ${bx+11},${by-6} ${bx+11},${by+6}" fill="#ffb340"/>`;}
+  s += `<path d="M676 104 L716 150 L676 196 L636 150Z" fill="${kiteC}"/>
+        <path d="M676 104 L676 196 M636 150 L716 150" stroke="rgba(0,0,0,.25)" stroke-width="3"/>
+        <path d="M676 196 Q 660 250 640 300" fill="none" stroke="#555" stroke-width="2.5" stroke-dasharray="5 4"/>` + bowSvg;
+
+  /* --- hills + lake --- */
+  s += `<path d="M0 330 Q 200 250 420 320 T 800 300 V600 H0Z" fill="${p.hill}"/>
+        <path d="M0 400 Q 260 340 520 392 T 800 380 V600 H0Z" fill="${p.hill2}"/>
+        <ellipse cx="618" cy="478" rx="196" ry="76" fill="${p.lake}"/>
+        <ellipse cx="560" cy="452" rx="90" ry="14" fill="${p.lakeHi}" opacity=".55"/>
+        <ellipse cx="668" cy="512" rx="110" ry="12" fill="${p.lakeHi}" opacity=".4"/>`;
+
+  /* --- cabin --- */
+  const roofC = has("roof") ? "#3e7d8c" : p.roof;
+  s += `<rect x="108" y="300" width="196" height="150" rx="6" fill="${p.wall}"/>
+        <rect x="108" y="300" width="196" height="150" rx="6" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="3"/>
+        <polygon points="88,306 206,214 324,306" fill="${roofC}"/>
+        <polygon points="88,306 206,214 324,306 306,306 206,232 106,306" fill="rgba(0,0,0,.14)"/>
+        <rect x="268" y="224" width="34" height="58" fill="#9a6a4a"/>
+        <rect x="262" y="216" width="46" height="12" rx="3" fill="#7c5236"/>`;
+  /* chimney smoke (diff: rings vs puffs) */
+  s += has("smoke")
+    ? [0,1,2].map(i=>`<circle cx="${286+i*14}" cy="${196-i*30}" r="${13+i*5}" fill="none" stroke="${p.cloud}" stroke-width="7" opacity="${.9-i*.22}"/>`).join("")
+    : [0,1,2].map(i=>`<circle cx="${286+i*16}" cy="${196-i*30}" r="${14+i*6}" fill="${p.cloud}" opacity="${.92-i*.24}"/>`).join("");
+  /* window (diff: cat + curtains) */
+  s += `<rect x="128" y="324" width="64" height="58" rx="5" fill="${night?"#ffd98a":"#bfe3f2"}" stroke="#7c5236" stroke-width="6"/>
+        <line x1="160" y1="324" x2="160" y2="382" stroke="#7c5236" stroke-width="5"/>`;
+  s += has("window")
+    ? `<path d="M128 324 h20 v58 h-20Z" fill="#c75146"/><path d="M172 324 h20 v58 h-20Z" fill="#c75146"/>
+       <circle cx="160" cy="364" r="13" fill="#3a3a44"/><polygon points="150,356 153,344 160,354" fill="#3a3a44"/>
+       <polygon points="170,356 167,344 160,354" fill="#3a3a44"/>
+       <circle cx="155" cy="363" r="2.4" fill="#ffd23f"/><circle cx="165" cy="363" r="2.4" fill="#ffd23f"/>`
+    : `<path d="M128 324 h30 q-6 30 0 58 h-30Z" fill="#e8eef7"/><path d="M162 324 h30 v58 h-30 q6-28 0-58Z" fill="#e8eef7"/>`;
+  /* door + wreath (diff) */
+  s += `<rect x="224" y="332" width="56" height="118" rx="26" fill="#8a5a33"/>
+        <rect x="224" y="332" width="56" height="118" rx="26" fill="none" stroke="#6e421c" stroke-width="4"/>
+        <circle cx="268" cy="396" r="5" fill="#ffd23f"/>`;
+  if(!has("wreath")){
+    let berries=""; for(let i=0;i<8;i++){const a=i/8*Math.PI*2;
+      berries+=`<circle cx="${252+Math.cos(a)*17}" cy="${372+Math.sin(a)*17}" r="4" fill="#e63946"/>`;}
+    s += `<circle cx="252" cy="372" r="19" fill="none" stroke="#2f7d3a" stroke-width="10"/>` + berries +
+         `<polygon points="252,394 240,384 264,384" fill="#ffb340"/>`;
+  }
+  /* path + stepping stones */
+  s += `<path d="M252 450 Q 240 520 200 600 L 320 600 Q 300 520 272 450Z" fill="${p.path}" opacity=".85"/>`;
+
+  /* --- apple tree (diff: fruit colour/count) --- */
+  const fruit = has("apples") ? "#ffb340" : "#e63946";
+  const spots = has("apples") ? [[420,262],[486,258],[452,318],[408,306],[498,308]]
+                               : [[420,262],[452,240],[486,258],[408,306],[452,318],[498,308],[430,338],[478,340]];
+  s += `<rect x="442" y="330" width="20" height="96" rx="8" fill="${p.trunk}"/>
+        <circle cx="452" cy="288" r="66" fill="${p.tree}"/>
+        <circle cx="404" cy="318" r="44" fill="${p.tree}"/>
+        <circle cx="502" cy="318" r="44" fill="${p.tree}"/>
+        <circle cx="452" cy="288" r="66" fill="rgba(255,255,255,.06)"/>` +
+        spots.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="10" fill="${fruit}"/><path d="M${x} ${y-10} q4-8 10-8" stroke="#2f6b2f" stroke-width="3" fill="none"/>`).join("");
+  s += pine(356,442,1,p.tree,p.trunk) + pine(726,404,.9,p.tree,p.trunk) + pine(52,452,.8,p.tree,p.trunk);
+
+  /* --- fence + cat (diff: cat present / tail) --- */
+  let fence=""; for(let x=330;x<=470;x+=28)
+    fence+=`<rect x="${x}" y="486" width="14" height="58" rx="4" fill="#b08954"/><polygon points="${x},486 ${x+7},472 ${x+14},486" fill="#b08954"/>`;
+  s += fence + `<rect x="324" y="502" width="166" height="10" fill="#9a7443"/>
+                <rect x="324" y="526" width="166" height="10" fill="#9a7443"/>`;
+  s += has("cat")
+    ? `<ellipse cx="392" cy="466" rx="26" ry="15" fill="#e8913a"/><circle cx="416" cy="456" r="13" fill="#e8913a"/>
+       <polygon points="406,448 408,436 416,446" fill="#e8913a"/><polygon points="420,446 428,438 428,450" fill="#e8913a"/>
+       <path d="M368 462 q-22-4-24-26" stroke="#e8913a" stroke-width="8" fill="none" stroke-linecap="round"/>
+       <circle cx="412" cy="455" r="2.4" fill="#222"/><circle cx="422" cy="455" r="2.4" fill="#222"/>`
+    : `<ellipse cx="392" cy="466" rx="26" ry="15" fill="#5a5a66"/><circle cx="416" cy="456" r="13" fill="#5a5a66"/>
+       <polygon points="406,448 408,436 416,446" fill="#5a5a66"/><polygon points="420,446 428,438 428,450" fill="#5a5a66"/>
+       <path d="M368 470 q-24 8-30-12" stroke="#5a5a66" stroke-width="8" fill="none" stroke-linecap="round"/>
+       <circle cx="412" cy="455" r="2.4" fill="#ffd23f"/><circle cx="422" cy="455" r="2.4" fill="#ffd23f"/>`;
+
+  /* --- sailboat (diff: sail stripe + flag) --- */
+  s += `<path d="M560 486 L664 486 L640 518 L584 518Z" fill="#8a5a33"/>
+        <rect x="608" y="392" width="7" height="96" fill="#6e421c"/>
+        <polygon points="618,396 618,482 668,482" fill="#ffffff"/>
+        <polygon points="604,404 604,482 562,482" fill="#f2f6fb"/>`;
+  s += has("boat")
+    ? `<polygon points="618,396 618,482 668,482" fill="none"/>
+       <path d="M618 430 L646 430 L656 452 L618 452Z" fill="#3ec6a7"/>
+       <polygon points="615,392 615,372 640,382" fill="#ffb340"/>`
+    : `<path d="M618 430 L646 430 L656 452 L618 452Z" fill="#ff6b6b"/>
+       <polygon points="615,392 615,372 640,382" fill="#e63946"/>`;
+  s += `<ellipse cx="612" cy="526" rx="66" ry="8" fill="${p.lakeHi}" opacity=".5"/>`;
+
+  /* --- flower patch (diff: colours) --- */
+  const patch = has("flowers")
+    ? [[62,500,"#b388ff"],[96,488,"#ff8fab"],[128,504,"#b388ff"],[78,530,"#ffd23f"],[116,534,"#ff8fab"]]
+    : [[62,500,"#ff6b6b"],[96,488,"#ffd23f"],[128,504,"#ff6b6b"],[78,530,"#ffffff"],[116,534,"#ffd23f"]];
+  s += `<ellipse cx="96" cy="522" rx="66" ry="30" fill="rgba(0,0,0,.10)"/>` +
+       patch.map(([x,y,c])=>flower(x,y,c,"#fff3b0")).join("");
+  /* scattered grass tufts + extra flowers (same both sides) */
+  s += [[540,556],[586,566],[350,566],[700,556],[180,556]].map(([x,y])=>
+    `<path d="M${x} ${y} q-4-16-10-20 M${x} ${y} q0-18 4-24 M${x} ${y} q6-14 12-18" stroke="#2f7d3a" stroke-width="4" fill="none" stroke-linecap="round"/>`).join("");
+  s += flower(540,540,"#ff8fab","#fff3b0") + flower(706,540,"#ffffff","#ffd23f");
+
+  if(night) s += `<rect width="${W}" height="${H}" fill="#0b1c3f" opacity=".12"/>`;
+  return s + "</svg>";
+}
+
+/* ---------------- game state ---------------- */
+const $ = id => document.getElementById(id);
+const stages = {A:$("stageA"), B:$("stageB")};
+let levelIdx = 0, found = new Set(), hintsLeft = 3, score = 0, misses = 0, guesses = 0;
+let startedAt = null, elapsedBefore = 0, timerId = null, playing = false, soundOn = true;
+let cross = {A:{x:.5,y:.5}, B:{x:.5,y:.5}};
+
+const level = () => LEVELS[levelIdx];
+const diffById = id => DIFFS.find(d=>d.id===id);
+const remaining = () => level().diffs.length - found.size;
+const fmt = sec => `${Math.floor(sec/60)}:${String(Math.floor(sec%60)).padStart(2,"0")}`;
+function elapsed(){ return elapsedBefore + (startedAt ? (Date.now()-startedAt)/1000 : 0); }
+
+/* ---------------- sound (WebAudio, synthesized) ---------------- */
+let actx = null;
+function tone(freq, t0, dur, type="sine", vol=.16){
+  if(!soundOn) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, actx.currentTime+t0);
+    g.gain.exponentialRampToValueAtTime(.001, actx.currentTime+t0+dur);
+    o.connect(g).connect(actx.destination);
+    o.start(actx.currentTime+t0); o.stop(actx.currentTime+t0+dur+.02);
+  }catch(e){/* audio unavailable: play silently */}
+}
+const sndFound = () => { tone(880,0,.16); tone(1318,.09,.22); };
+const sndMiss  = () => tone(160,0,.22,"square",.07);
+const sndWin   = () => [523,659,784,1046,1318].forEach((f,i)=>tone(f,i*.13,.3,"triangle",.18));
+
+/* ---------------- rendering ---------------- */
+function renderBoards(){
+  const flip = new Set(level().diffs);
+  stages.A.innerHTML = sceneSVG(level().palette, new Set());
+  stages.B.innerHTML = sceneSVG(level().palette, flip);
+  for(const side of ["A","B"]){
+    const c = document.createElement("div");
+    c.className = "crosshair"; c.innerHTML = '<span class="dot"></span>';
+    stages[side].appendChild(c);
+  }
+  for(const id of found) drawMarker(id);
+}
+function drawMarker(id){
+  const d = diffById(id);
+  for(const side of ["A","B"]){
+    const m = document.createElement("div");
+    m.className = "marker"; m.dataset.diff = id;
+    m.style.left = (d.x/W*100)+"%"; m.style.top = (d.y/H*100)+"%";
+    const size = d.r*2/W*100;
+    m.style.width = size+"%"; m.style.aspectRatio = "1";
+    stages[side].appendChild(m);
+  }
+}
+function updateHUD(){
+  $("remaining").textContent = remaining();
+  $("score").textContent = score;
+  $("hints").textContent = hintsLeft;
+  $("timer").textContent = fmt(elapsed());
+  $("progressFill").style.width = (found.size/level().diffs.length*100)+"%";
+  const t = `Found ${found.size} of ${level().diffs.length}`;
+  $("foundA").textContent = t; $("foundB").textContent = t;
+  $("hintBtn").disabled = !playing || hintsLeft<=0 || remaining()===0;
+}
+function setMsg(text, kind=""){
+  const m = $("msg"); m.textContent = text; m.className = "msg "+kind;
+}
+
+/* ---------------- flow ---------------- */
+function startLevel(idx){
+  levelIdx = idx; found = new Set(); hintsLeft = 3; score = 0; misses = 0; guesses = 0;
+  elapsedBefore = 0; startedAt = Date.now(); playing = true;
+  $("overlay").classList.remove("show");
+  document.querySelectorAll("[data-level]").forEach(b =>
+    b.setAttribute("aria-pressed", String(+b.dataset.level===idx)));
+  renderBoards(); updateHUD();
+  setMsg(`Level ${idx+1} · ${level().name}: find ${level().diffs.length} differences. Good luck!`);
+  clearInterval(timerId);
+  timerId = setInterval(()=>{ if(playing) $("timer").textContent = fmt(elapsed()); }, 250);
+}
+function win(){
+  playing = false; elapsedBefore = elapsed(); startedAt = null;
+  clearInterval(timerId); sndWin(); updateHUD();
+  const t = elapsed(), acc = guesses ? Math.round(found.size/guesses*100) : 100;
+  const par = level().diffs.length * 18;
+  const stars = t<=par && misses<=2 ? 3 : t<=par*1.8 && misses<=5 ? 2 : 1;
+  $("stars").textContent = "★★★☆☆☆".slice(3-stars, 6-stars);
+  $("winTitle").textContent = levelIdx===2 ? "Night owl champion! 🏆" : "You found them all! 🎉";
+  $("winText").textContent =
+    `Level ${levelIdx+1} (${level().name}) cleared — all ${level().diffs.length} differences found` +
+    (misses ? ` with ${misses} wrong click${misses===1?"":"s"}.` : " with no wrong clicks. Flawless!");
+  $("winTime").textContent = fmt(t);
+  $("winScore").textContent = score;
+  $("winAcc").textContent = acc+"%";
+  $("nextBtn").style.display = levelIdx<2 ? "" : "none";
+  $("overlay").classList.add("show");
+  confetti();
+  $("nextBtn").focus();
+}
+function confetti(){
+  const card = $("winCard"), colors = ["#ffb340","#3ec6a7","#ff6b6b","#8ec9ee","#ffd23f"];
+  card.querySelectorAll(".confetti").forEach(e=>e.remove());
+  for(let i=0;i<46;i++){
+    const c = document.createElement("div"); c.className = "confetti";
+    c.style.left = Math.random()*100+"%";
+    c.style.background = colors[i%colors.length];
+    c.style.animationDuration = (1.6+Math.random()*1.6)+"s";
+    c.style.animationDelay = (Math.random()*.5)+"s";
+    card.appendChild(c);
+  }
+}
+
+/* ---------------- guessing ---------------- */
+function guess(side, fx, fy){           /* fx, fy = fractions of the picture */
+  if(!playing) return;
+  const gx = fx*W, gy = fy*H; guesses++;
+  const hit = level().diffs
+    .filter(id=>!found.has(id))
+    .map(diffById)
+    .find(d => Math.hypot(d.x-gx, d.y-gy) <= d.r);
+  if(hit){
+    found.add(hit.id); drawMarker(hit.id); sndFound();
+    const speedBonus = Math.max(0, 60 - Math.floor(elapsed()/5));
+    score += 150 + speedBonus;
+    if(remaining()===0){ updateHUD(); win(); return; }
+    setMsg(`Found it — ${hit.label}! ${remaining()} to go.`, "good");
+  }else{
+    misses++; score = Math.max(0, score-25); elapsedBefore += 5; sndMiss();
+    const stage = stages[side];
+    const x = document.createElement("div");
+    x.className = "miss"; x.textContent = "✕";
+    x.style.left = (fx*100)+"%"; x.style.top = (fy*100)+"%";
+    stage.appendChild(x); setTimeout(()=>x.remove(), 850);
+    stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+    const already = level().diffs.filter(id=>found.has(id)).map(diffById)
+      .some(d => Math.hypot(d.x-gx, d.y-gy) <= d.r);
+    setMsg(already ? "You already found that one — keep looking!" :
+                     "Not there. −25 points, +5 seconds.", "bad");
+  }
+  updateHUD();
+}
+for(const side of ["A","B"]){
+  stages[side].addEventListener("pointerdown", e=>{
+    const r = stages[side].getBoundingClientRect();
+    guess(side, (e.clientX-r.left)/r.width, (e.clientY-r.top)/r.height);
+  });
+  stages[side].addEventListener("focus", ()=>showCross(side,true));
+  stages[side].addEventListener("blur",  ()=>showCross(side,false));
+}
+function showCross(side,on){
+  const c = stages[side].querySelector(".crosshair");
+  if(!c) return;
+  c.style.display = on ? "block" : "none";
+  c.style.left = (cross[side].x*100)+"%"; c.style.top = (cross[side].y*100)+"%";
+}
+document.addEventListener("keydown", e=>{
+  const side = document.activeElement===stages.A ? "A" :
+               document.activeElement===stages.B ? "B" : null;
+  const k = e.key.toLowerCase();
+  if(k==="h"){ useHint(); return; }
+  if(k==="r"){ startLevel(levelIdx); return; }
+  if(!side) return;
+  const step = e.shiftKey ? .02 : .055, c = cross[side];
+  if(k==="arrowleft"||k==="a")  c.x = Math.max(0,c.x-step);
+  else if(k==="arrowright"||k==="d") c.x = Math.min(1,c.x+step);
+  else if(k==="arrowup"||k==="w")    c.y = Math.max(0,c.y-step);
+  else if(k==="arrowdown"||k==="s")  c.y = Math.min(1,c.y+step);
+  else if(k==="enter"||k===" "){ e.preventDefault(); guess(side,c.x,c.y); return; }
+  else return;
+  e.preventDefault(); showCross(side,true);
+});
+
+/* ---------------- hint ---------------- */
+function useHint(){
+  if(!playing || hintsLeft<=0 || remaining()===0) return;
+  hintsLeft--; score = Math.max(0, score-100);
+  const left = level().diffs.filter(id=>!found.has(id));
+  const d = diffById(left[Math.floor(Math.random()*left.length)]);
+  for(const side of ["A","B"]){
+    const ring = document.createElement("div");
+    ring.className = "hintring";
+    ring.style.left = (d.x/W*100)+"%"; ring.style.top = (d.y/H*100)+"%";
+    ring.style.width = (d.r*2.6/W*100)+"%"; ring.style.aspectRatio = "1";
+    stages[side].appendChild(ring);
+    setTimeout(()=>ring.remove(), 2900);
+  }
+  tone(1046,0,.18,"triangle"); tone(1568,.1,.2,"triangle");
+  setMsg(`Hint: look closely at ${d.label}. (−100 points)`);
+  updateHUD();
+}
+
+/* ---------------- controls ---------------- */
+document.querySelectorAll("[data-level]").forEach(b =>
+  b.addEventListener("click", ()=>startLevel(+b.dataset.level)));
+$("hintBtn").addEventListener("click", useHint);
+$("restartBtn").addEventListener("click", ()=>startLevel(levelIdx));
+$("againBtn").addEventListener("click", ()=>startLevel(levelIdx));
+$("nextBtn").addEventListener("click", ()=>startLevel(Math.min(2,levelIdx+1)));
+$("soundBtn").addEventListener("click", e=>{
+  soundOn = !soundOn;
+  e.currentTarget.setAttribute("aria-pressed", String(soundOn));
+  e.currentTarget.textContent = soundOn ? "🔊 Sound" : "🔇 Muted";
+  if(soundOn) sndFound();
+});
+
+/* ---------------- demo states (for screenshots / testing) ----------------
+   ?level=1..3 &found=N &state=play|win &time=SECONDS
+   Pre-finds N differences without animation timing so a headless
+   browser can capture a real, representative frame.               */
+(function init(){
+  const q = new URLSearchParams(location.search);
+  const lv = Math.min(2, Math.max(0, (parseInt(q.get("level")||"1",10)||1)-1));
+  startLevel(lv);
+  const n = Math.min(level().diffs.length, Math.max(0, parseInt(q.get("found")||"0",10)||0));
+  for(let i=0;i<n;i++){ found.add(level().diffs[i]); drawMarker(level().diffs[i]); }
+  if(n) score = n*180;
+  const t = parseFloat(q.get("time")||"0");
+  if(t>0){ elapsedBefore = t; startedAt = Date.now(); }
+  if(q.get("state")==="win" && n===level().diffs.length){ guesses = n+1; misses = 1; win(); }
+  else if(n) setMsg(`Found ${n} — ${remaining()} to go.`, "good");
+  updateHUD();
+})();
+
+</script>
+</body>
+</html>
